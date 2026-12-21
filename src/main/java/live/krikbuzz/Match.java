@@ -27,6 +27,9 @@ class Match {
     @CompoundIndex(def="{'timestamp':-1}")
     record Chat(@Id String id, String type, String matchId, String userId, String name, String text, long timestamp) {}
     record Leader(String userId, String name, int points, int correct) {}
+    @Document("recaps")
+    record Recap(@Id long seq, String type, int round, int innings, String team,
+                 String score, List<String> highlights) {}
     private final MongoTemplate db;
     private final Intelligence ai;
     private volatile Ball latest;
@@ -56,6 +59,8 @@ class Match {
         }
         // Reconcile a crash between storing an over-ending ball and awarding points.
         settle(latest);
+        Ball end = db.findOne(query(where("score.finished").is(true)).with(NEWEST), Ball.class);
+        if (end != null && !db.exists(query(where("_id").is(end.seq())),Recap.class)) recap(end);
     }
     void listen(Consumer<Object> callback) { publish = callback; }
     long seq() { return latest.seq(); }
@@ -69,10 +74,22 @@ class Match {
         latest = db.insert(ball);
         publish.accept(ball);
         ai.comment(ball,line -> updateLine(ball,line));
+        if (ball.score().finished()) recap(ball);
         if (settle(ball) || before.round() != ball.round()) {
             publish.accept(Map.of("type","leaderboard","leaderboard",leaders()));
         }
         return ball;
+    }
+    private void recap(Ball ball) {
+        Score s = ball.score();
+        ai.recap(s,lines -> {
+            Recap recap = db.save(new Recap(ball.seq(),"recap",ball.round(),ball.innings(),
+                s.team(),s.runs()+"/"+s.wickets()+" ("+s.overs()+" ov)",lines));
+            synchronized (this) { publish.accept(recap); }
+        });
+    }
+    List<Recap> recaps() {
+        return db.find(new Query().with(Sort.by(Sort.Direction.DESC,"_id")).limit(2),Recap.class);
     }
     void updateLine(Ball b, String line) {
         if (line.equals(b.commentary())) return;
@@ -156,6 +173,7 @@ class Api {
         return Map.of("balls",match.page(since,match.seq(),0));
     }
     @GetMapping("/demo/leaderboard") List<?> leaderboard() { return match.leaders(); }
+    @GetMapping("/demo/recaps") List<?> recaps() { return match.recaps(); }
     @PostMapping("/demo/predictions") Match.Pick predict(@RequestHeader(value="Authorization",required=false) String header,
             @RequestBody Prediction p) { return match.predict(auth.require(header),p); }
     @GetMapping("/demo/predictions") List<?> picks(@RequestHeader(value="Authorization",required=false) String header) {

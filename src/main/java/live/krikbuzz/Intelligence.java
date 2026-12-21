@@ -64,6 +64,22 @@ class Intelligence {
             lines(b.batter(),b.bowler(),b.outcome()),0.95)));
     }
 
+    void recap(Score s, Consumer<List<String>> send) {
+        worker.execute(() -> {
+            int fours = s.batters().stream().mapToInt(Batter::fours).sum();
+            int sixes = s.batters().stream().mapToInt(Batter::sixes).sum();
+            var bowler = s.bowlers().stream().max(Comparator.comparingInt(Bowler::wickets)
+                .thenComparingInt(p -> -p.runs())).orElseThrow();
+            var facts = new ArrayList<>(List.of(top(s),
+                "The batters hit "+fours+" fours and "+sixes+" sixes.",
+                bowler.name()+" took "+bowler.wickets()+" for "+bowler.runs()+"."));
+            String headline = select("Lead the innings recap with the most noteworthy highlight.",facts,0);
+            facts.remove(headline);
+            facts.add(0,headline);
+            send.accept(facts);
+        });
+    }
+
     private static final Pattern ABUSE = Pattern.compile(
         "\\b(f+u+c+k+\\w*|sh[i1]t\\w*|b[i1]tch\\w*|bastard\\w*|asshole\\w*|dick\\w*|cunt\\w*|idiot\\w*|moron\\w*|scumbag\\w*|stupid|losers?|retard\\w*|trash|dumb\\w*|nigg\\w*|kys|kill (you\\w*|urself|him|her|them)|go die|hate you|chuti\\w*|madarch\\w*|bhench\\w*|bench\\w*|gandu)\\b");
     boolean abusive(String text) {

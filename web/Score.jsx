@@ -1,5 +1,5 @@
 import React,{useState} from 'react'
-import {MapPin,ChevronDown,Radio,Activity,AlignLeft,ListFilter} from 'lucide-react'
+import {MapPin,ChevronDown,Radio,AlignLeft,ListFilter} from 'lucide-react'
 
 function Flag({team}){
   return team==='India'?<svg className="flag" viewBox="0 0 36 24">
@@ -31,7 +31,7 @@ export function Score({balls,status}){
       <div aria-live="polite" aria-atomic="true" className="scorelines">
         {[s,b.first].map((side,i)=><div key={i} className={'team team'+i}>
           <Flag team={side?.team}/><strong>{side?.team||'Australia'}</strong>
-          {side?<><b>{side.runs}/{side.wickets}</b><span>({side.overs} ov)</span></>:<span>Yet to bat</span>}
+          {side?<><b>{side.runs}/{side.wickets}</b><span>({side.overs}<span className="unit"> ov</span>)</span></>:<span>Yet to bat</span>}
         </div>)}
       </div>
       <div className="situation"><span>CRR <b>{s.runRate.toFixed(2)}</b></span><span>{situation(b)}</span>{s.freeHit&&!s.finished&&<b className="free">Free hit</b>}</div>
@@ -50,7 +50,7 @@ function Table({s}){
     </tbody></table>
   </div>
 }
-export function Feed({balls}){
+export function Feed({balls,recaps}){
   const [tab,setTab]=useState('Commentary'),[filter,setFilter]=useState('All balls')
   const latest=balls.at(-1)
   const shown=[...balls].reverse().filter(b=>filter==='All balls'||(filter==='Wickets'?b.wicket:['4','6'].includes(b.outcome)))
@@ -58,9 +58,15 @@ export function Feed({balls}){
     <div className="tabs">{[['Commentary',Radio],['Scorecard',AlignLeft]].map(([t,Icon])=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}><Icon/>{t}</button>)}
       {tab==='Commentary'&&<label className="filter"><ListFilter size={15}/><select aria-label="Filter commentary" value={filter} onChange={e=>setFilter(e.target.value)}>{['All balls','Boundaries','Wickets'].map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14}/></label>}
     </div>
-    {tab==='Scorecard'?<><Table s={latest.score}/>{latest.first&&<Table s={latest.first}/>}</>:<>
+    {tab==='Scorecard'?<>
+      {recaps.map(r=><details key={r.seq} className="recap" open={r.round===latest.round}>
+        <summary>{r.round===latest.round?'':'Previous match · '}{r.team} recap · {r.score}</summary>
+        <ul>{r.highlights.map(line=><li key={line}>{line}</li>)}</ul>
+      </details>)}
+      <Table s={latest.score}/>{latest.first&&<Table s={latest.first}/>}</>:<>
       {!shown.length&&<p className="empty">No {filter.toLowerCase()} in the recent deliveries.</p>}
       {shown.map((b,i)=><React.Fragment key={b.seq}>
+        {b.score.finished&&<div className="endover"><b>{b.score.team} innings complete</b> · {situation(b)}</div>}
         {b.legal&&b.score.legalBalls%6===0&&<div className="endover"><b>End of over {b.over}</b> · {b.overRuns} runs <strong>{b.score.team==='India'?'IND':'AUS'} {b.score.runs}/{b.score.wickets}</strong></div>}
         <article className={i===0?'latest':''}>
           <time>{b.label}</time><Outcome value={b.outcome}/>

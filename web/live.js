@@ -24,6 +24,7 @@ export function useMatch(){
   const [status,setStatus]=useState('Connecting')
   const [messages,setMessages]=useState([])
   const [leaders,setLeaders]=useState([])
+  const [recaps,setRecaps]=useState(()=>read('recaps',[]))
   const [retry,setRetry]=useState(0)
   const [alerts,setAlerts]=useState(()=>read('alerts',false)&&window.Notification?.permission==='granted')
   useEffect(()=>{
@@ -37,6 +38,7 @@ export function useMatch(){
         wait=600
         request('chat').then(items=>setMessages(old=>mergeChat(old,items))).catch(()=>{})
         request('leaderboard').then(setLeaders).catch(()=>{})
+        request('recaps').then(setRecaps).catch(()=>{})
         resetTimer()
       }
       function resetTimer(){
@@ -60,6 +62,7 @@ export function useMatch(){
         if(data.type==='commentary')setBalls(old=>old.map(b=>b.seq===data.seq?{...b,commentary:data.commentary}:b))
         if(data.type==='chat')setMessages(old=>mergeChat(old,[data]))
         if(data.type==='leaderboard')setLeaders(data.leaderboard)
+        if(data.type==='recap')setRecaps(old=>[data,...old.filter(x=>x.seq!==data.seq)].slice(0,2))
       }
       socket.onclose=e=>{
         clearTimeout(heartbeat)
@@ -100,5 +103,6 @@ export function useMatch(){
     }
   },[retry])
   useEffect(()=>{if(balls.length)save('score',balls)},[balls])
-  return {balls,status,messages,setMessages,leaders,setLeaders,alerts,setAlerts,retry:()=>setRetry(x=>x+1)}
+  useEffect(()=>save('recaps',recaps),[recaps])
+  return {balls,status,messages,setMessages,leaders,setLeaders,recaps,alerts,setAlerts,retry:()=>setRetry(x=>x+1)}
 }

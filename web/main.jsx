@@ -154,7 +154,7 @@ function App(){
     <main className="wrap">
       <h1 className="sr">India vs Australia live match centre</h1>
       {!online&&<div className="status" role="status"><WifiOff/>{b?'Last saved score · ':''}{live.status}… <button onClick={live.retry}>Retry</button></div>}
-      {b&&<><div className="column"><Score balls={live.balls} status={live.status}/><Feed balls={live.balls}/></div>
+      {b&&<><div className="column"><Score balls={live.balls} status={live.status}/><Feed balls={live.balls} recaps={live.recaps}/></div>
         <aside><Predict b={b} session={session} login={login} online={online} update={live.setLeaders}/><Chat {...live} session={session} login={login} online={online}/></aside></>}
     </main>
     {notice&&<div className="toast" role="status">{notice}</div>}

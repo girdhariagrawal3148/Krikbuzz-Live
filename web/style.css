@@ -134,6 +134,10 @@ td:first-child,th:first-child{text-align:left}
 td small{display:block;color:var(--muted)}
 th{color:var(--muted);background:#f6f8fa;font-weight:580}
 .table p{padding:12px 8px}
+.recap{background:#edfaf5;color:#155448;padding:14px 20px;line-height:1.6;font-size:13px}
+.recap summary{cursor:pointer;font-weight:650}
+.recap ul{padding-left:20px;margin:8px 0 0}
+.team span{white-space:nowrap}
 .status{grid-column:1/-1;gap:10px;justify-content:center;background:#fff3c9;border-radius:12px;padding:14px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#112538;color:white;padding:16px;border-radius:12px;width:max-content;max-width:90%}
 .error,.predict .error,.account .error{color:#bd2942;font-size:13px;margin:10px 0}
@@ -207,7 +211,16 @@ th{color:var(--muted);background:#f6f8fa;font-weight:580}
   .msg{padding:12px 0}
 }
 @media(max-width:370px){
-  nav svg,.signin svg{display:none}
+  nav svg,.signin svg,.unit{display:none}
+  .stadium{padding-inline:12px}
+  .team{gap:6px}
+  .team .flag{width:27px}
+  .predict small{font-size:11px;text-align:center}
+  .over .outcome,.pending{width:22px;height:22px;font-size:11px}
+  .over b,.over strong{font-size:11px}
+  .brand{font-size:19px}
+  .actions{gap:3px}
+  .signin span{max-width:53px}
   .team b{font-size:27px}
   .team1 b{font-size:17px}
   .team strong{width:76px;font-size:16px}

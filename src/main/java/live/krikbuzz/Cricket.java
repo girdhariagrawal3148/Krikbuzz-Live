@@ -57,7 +57,9 @@ final class Cricket {
         int over = 1 + balls / 6;
         int on = fresh ? 0 : s.striker, off = fresh ? 1 : s.partner;
         int bowling = (over - 1) % 5;
-        String batter = lineup.get(on), bowler = field.get(10 - bowling);
+        // Stoinis bowls Australia's fifth spell instead of the keeper.
+        int bowlerIndex = innings == 1 && bowling == 4 ? 4 : 10 - bowling;
+        String batter = lineup.get(on), bowler = field.get(bowlerIndex);
         boolean legal = result >= -1, wicket = result == -1;
         int runs = legal ? Math.max(0, result) : 1;
         String outcome = switch (result) {
