@@ -1,0 +1,9 @@
+target/
+node_modules/
+dist/
+.local/
+.env
+*.log
+.idea/
+.vscode/
+*.iml
