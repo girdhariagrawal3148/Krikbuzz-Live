@@ -1,6 +1,8 @@
-package live.krikbuzz;
+package live.krikbuzz.domain;
 
-import static live.krikbuzz.Cricket.*;
+import static live.krikbuzz.domain.Cricket.*;
+import live.krikbuzz.model.Ball;
+import live.krikbuzz.model.PredictionWindow;
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 
@@ -51,7 +53,7 @@ class CricketTest {
         var b=series(null,new int[120]);
         assertEquals("20.0",b.score().overs());
         assertTrue(b.score().finished());
-        assertEquals(new Window(1,2,1),b.next());
+        assertEquals(new PredictionWindow(1,2,1),b.next());
         assertEquals(5,b.score().bowlers().size());
         b.score().bowlers().forEach(bowler->assertEquals(24,bowler.balls()));
     }

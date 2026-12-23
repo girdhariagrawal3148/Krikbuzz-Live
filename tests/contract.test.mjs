@@ -5,7 +5,10 @@ import {WebSocket} from 'ws'
 const base=process.env.BASE_URL||'http://127.0.0.1:8095'
 const route='/api/matches/demo'
 async function api(path,body,token,expect=200){
-  const res=await fetch(base+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)})
+  const res=await fetch(base+path,{
+    headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
+    ...(body==null?{}:{method:'POST',body:JSON.stringify(body)})
+  })
   const data=await res.json()
   assert.equal(res.status,expect,JSON.stringify(data).slice(0,200))
   return data
@@ -28,6 +31,11 @@ test('health, replay and fan-out to 50 clients',async()=>{
   assert.deepEqual(await api('/api/health'),{status:'ok'})
   const [match]=await api('/api/matches')
   assert.equal(match.id,'demo')
+  assert.equal(match.recent.at(-1).seq,match.seq)
+  assert.deepEqual(match.recent.at(-1).score,match.score)
+  assert.deepEqual(await api(route+'/balls?since=-1',null,null,400),
+    {error:'Use a non-negative sequence number.'})
+  assert.ok(Array.isArray(await api(route+'/recaps')))
   const history=await api(route+'/balls?since='+(match.seq-8))
   assert.deepEqual(history.balls.slice(0,8).map(b=>b.seq),Array.from({length:8},(_,i)=>match.seq-7+i))
   const start=Date.now()
@@ -45,6 +53,8 @@ test('auth, pick uniqueness, chat, rate limit, moderation and grounded answers',
   const fan={email:crypto.randomUUID()+'@example.test',password:crypto.randomUUID(),name:'Test Fan',role:'admin'}
   const {user}=await api('/api/auth/signup',fan)
   assert.equal(user.role,'fan')
+  assert.deepEqual(Object.keys(user).sort(),['email','id','name','role'])
+  await api('/api/auth/signup',fan,null,409)
   const {token}=await api('/api/auth/login',{email:fan.email,password:fan.password})
   await api(route+'/simulate',{},token,403)
   await api(route+'/simulate',{},null,401)
@@ -57,6 +67,10 @@ test('auth, pick uniqueness, chat, rate limit, moderation and grounded answers',
   const pick={...match.next,bucket:'6-10'}
   const attempts=await Promise.all([1,2].map(()=>fetch(base+route+'/predictions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(pick)})))
   assert.deepEqual(attempts.map(r=>r.status).sort(),[200,409])
+  const mine=await api(route+'/predictions',null,token)
+  assert.equal(mine.length,1)
+  assert.equal(mine[0].bucket,pick.bucket)
+  assert.equal(mine[0].userId,user.id)
   const top=await api(route+'/ask',{question:'Who is the top scorer?'})
   assert.match(top.answer,/runs|scored yet/)
   assert.match((await api(route+'/ask',{question:'Who wins tomorrow?'})).answer,/recorded balls/)
@@ -71,8 +85,12 @@ test('auth, pick uniqueness, chat, rate limit, moderation and grounded answers',
   })
   await new Promise(resolve=>ws.once('open',resolve))
   for(let i=0;i<5;i++)await api(route+'/chat',{text:'Great shot!'},token)
-  assert.equal((await delivered).text,'Great shot!')
+  const message=await delivered
+  assert.equal(message.text,'Great shot!')
   await api(route+'/chat',{text:'Great shot!'},token,429)
+  const messages=await api(route+'/chat')
+  assert.ok(messages.some(row=>row.id===message.id))
+  assert.ok(messages.every((row,i)=>i===0||row.timestamp>=messages[i-1].timestamp))
   assert.ok(Array.isArray(await api(route+'/leaderboard')))
   await api('/api/auth/logout',{},token)
   await api(route+'/predictions',pick,token,401)

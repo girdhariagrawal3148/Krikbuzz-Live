@@ -1,65 +1,59 @@
-package live.krikbuzz;
+package live.krikbuzz.websocket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
 import java.util.*;
 import java.util.concurrent.*;
-import org.springframework.context.annotation.Configuration;
+import live.krikbuzz.model.Ball;
+import live.krikbuzz.service.MatchFeed;
+import live.krikbuzz.service.MatchService;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.*;
-import org.springframework.web.socket.config.annotation.*;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.util.UriComponentsBuilder;
 
-@Configuration
-@EnableWebSocket
-class Sockets implements WebSocketConfigurer {
-    private final Hub hub;
-    Sockets(Hub hub) { this.hub = hub; }
-    public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        registry.addHandler(hub,"/ws");
-    }
-}
-
 @Component
-class Hub extends TextWebSocketHandler {
+public class Hub extends TextWebSocketHandler {
     private final ObjectMapper json;
-    private final Match match;
+    private final MatchService match;
+    private final MatchFeed feed;
     private final ExecutorService writers = Executors.newFixedThreadPool(16);
     private final Map<String,Peer> peers = new ConcurrentHashMap<>();
     private static final int CACHE_SIZE = 512;
     private final Map<Long,TextMessage> recent = new ConcurrentHashMap<>();
 
-    Hub(ObjectMapper json, Match match) {
+    public Hub(ObjectMapper json, MatchService match, MatchFeed feed) {
         this.json = json;
         this.match = match;
-        for (var b : match.page(Math.max(0,match.seq()-CACHE_SIZE),match.seq(),CACHE_SIZE))
+        this.feed = feed;
+        for (var b : match.recent(CACHE_SIZE))
             recent.put(b.seq(),encode(b));
-        match.listen(this::publish);
+        feed.listen(this::publish);
     }
     @PreDestroy void close() { writers.shutdownNow(); }
 
     @Override public void afterConnectionEstablished(WebSocketSession socket) throws Exception {
         var params = UriComponentsBuilder.fromUri(socket.getUri()).build().getQueryParams();
-        long since;
+        final long since;
         try { since = Long.parseLong(params.getFirst("since") == null ? "0" : params.getFirst("since")); }
-        catch (NumberFormatException ex) { since = -1; }
-        synchronized (match) {
-            if ("demo".equals(params.getFirst("matchId")) && since >= 0 && since <= match.seq()) {
-                Peer peer = new Peer(socket, since, match.seq());
-                peers.put(socket.getId(),peer);
-                peer.schedule();
-                return;
-            }
+        catch (NumberFormatException ex) {
+            socket.close(CloseStatus.BAD_DATA);
+            return;
         }
-        socket.close(CloseStatus.BAD_DATA);
+        if (!"demo".equals(params.getFirst("matchId")) || !feed.register(since, watermark -> {
+            Peer peer = new Peer(socket, since, watermark);
+            peers.put(socket.getId(), peer);
+            peer.schedule();
+        })) {
+            socket.close(CloseStatus.BAD_DATA);
+        }
     }
     @Override public void afterConnectionClosed(WebSocketSession socket, CloseStatus status) {
         peers.remove(socket.getId());
     }
     void publish(Object event) {
         TextMessage payload = encode(event);
-        if (event instanceof Cricket.Ball b) {
+        if (event instanceof Ball b) {
             recent.put(b.seq(),payload);
             recent.remove(b.seq()-CACHE_SIZE);
         } else if (event instanceof Map<?,?> update && "commentary".equals(update.get("type"))) {

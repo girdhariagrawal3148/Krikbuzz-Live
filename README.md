@@ -4,7 +4,7 @@ A single Spring Boot process serves a React match centre, REST endpoints and nat
 
 ## Run locally
 
-Install JDK 17 or later, Maven 3.9, Node 22.12 or later, npm and MongoDB. Start MongoDB on the loopback interface. From the project directory run these in order.
+Install the JDK specified by `<java.version>` in `pom.xml`, Maven 3.9, Node 22.12 or later, npm and MongoDB. Set `JAVA_HOME` to that JDK. Start MongoDB on the loopback interface. From the project directory run these in order.
 
 ```sh
 npm ci
@@ -14,6 +14,8 @@ mvn package
 ```
 
 The model download is about 491 MB. The script checks the file hash before saving it in the ignored .local directory. The frontend build writes to target/classes/static, which Maven includes in the executable JAR. Run the frontend build **after** any Maven clean.
+
+When upgrading from the original flat Java layout, stop the old JAR and run `mvn clean`, `npm run build` and `mvn package` in that order. This removes obsolete controller classes before packaging the frontend and backend together.
 
 On Windows, run `./start.ps1` in PowerShell. It can also use the JDK shipped with the VS Code Java extension if JAVA_HOME is missing or stale. Alternatively use two terminals on any platform.
 
@@ -26,6 +28,23 @@ java -jar target/krikbuzz-1.0.0.jar
 ```
 
 Open [the match centre](http://localhost:8080). Use Sign in → Create an account to predict or chat. Asking questions and watching are public. The bell requests browser permission for wicket notifications while a tab is connected. Voice input uses the browser’s speech recognition service where available. The service worker caches the production shell. After a successful online visit the most recent scorecard is readable offline with a stale-score indicator. Service workers, the microphone and notifications require a secure origin or localhost. For frontend development use `npm run dev` with the API on port 8080.
+
+## Backend layout
+
+The Spring Boot entry point is `src/main/java/live/krikbuzz/Krikbuzz.java`. The packages below are relative to that directory.
+
+| Package | Responsibility |
+| --- | --- |
+| `controller` | HTTP paths, request binding and responses for health, auth, matches, chat and predictions |
+| `service` | Authentication, simulation, prediction rules, chat limits, moderation and AI calls |
+| `repository` | Spring Data MongoDB queries, inserts and updates for each collection |
+| `model` | Stored documents and embedded scorecard records. Type aliases retain the original MongoDB document identifiers in `_class`. |
+| `dto` | Request and response records, including the public account view |
+| `domain` | Cricket scoring and factual commentary options |
+| `exception` | Shared service errors and HTTP error responses |
+| `config`, `websocket` | WebSocket route registration, replay and delivery |
+
+For example, `PredictionController` binds a pick and authenticates the fan through `AuthService`. `PredictionService` validates the next over and calls `PredictionRepository` to store the pick. The simulator, prediction service and socket registration share the `MatchFeed` monitor so a delivery cannot race a pick or a reconnect.
 
 ## Configuration
 

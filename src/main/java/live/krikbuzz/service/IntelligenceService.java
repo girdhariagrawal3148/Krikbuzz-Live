@@ -1,6 +1,7 @@
-package live.krikbuzz;
+package live.krikbuzz.service;
 
-import static live.krikbuzz.Cricket.*;
+import static live.krikbuzz.domain.Commentary.lines;
+import live.krikbuzz.model.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
 import java.net.URI;
@@ -11,10 +12,10 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
-@Component
-class Intelligence {
+@Service
+public class IntelligenceService {
     private final ObjectMapper json;
     private final String url = System.getenv().getOrDefault("LLM_URL","http://127.0.0.1:8091/v1/chat/completions");
     private final String model = System.getenv().getOrDefault("LLM_MODEL","qwen2.5-0.5b-instruct");
@@ -23,10 +24,10 @@ class Intelligence {
     private final ExecutorService worker = new ThreadPoolExecutor(1,1,0L,TimeUnit.SECONDS,
         new ArrayBlockingQueue<>(3),new ThreadPoolExecutor.DiscardOldestPolicy());
 
-    Intelligence(ObjectMapper json) { this.json = json; }
+    public IntelligenceService(ObjectMapper json) { this.json = json; }
     @PreDestroy void stop() { worker.shutdownNow(); }
 
-    String complete(String system, String prompt, double temperature) {
+    private String complete(String system, String prompt, double temperature) {
         if (url.isBlank()) return "";
         try {
             var body = Map.of("model",model,"temperature",temperature,"max_tokens",4,"messages",
@@ -41,20 +42,7 @@ class Intelligence {
         catch (Exception ignored) { /* Fail to the verified local rendering. */ }
         return "";
     }
-    // Constrained generation: only strings derived from the delivery can be published.
-    static List<String> lines(String bat, String bowl, String outcome) {
-        return switch (outcome) {
-            case "W" -> List.of("Wicket! "+bowl+" dismisses "+bat+".",bat+" is out! A wicket for "+bowl+".","Gone! "+bowl+" ends "+bat+"’s innings.");
-            case "Wd" -> List.of("Wide from "+bowl+". One extra.","Too wide! "+bowl+" must bowl that again.","A wide adds one to the total.");
-            case "Nb" -> List.of("No-ball from "+bowl+". Free hit coming up!","One extra and a free hit to follow.","No-ball! "+bat+" gets a free hit.");
-            case "0" -> List.of(bowl+" keeps "+bat+" scoreless.","No run for "+bat+" this time.","Dot ball. Nothing off "+bowl+".");
-            case "1" -> List.of(bat+" picks up a single.",bat+" takes one off "+bowl+".","One run for "+bat+".");
-            case "4" -> List.of("Four! "+bat+" finds the boundary.",bat+" adds four off "+bowl+".","To the rope! Four runs for "+bat+".");
-            case "6" -> List.of("Six! "+bat+" clears the ropes.","Over the boundary! Six to "+bat+".",bat+" sends "+bowl+" for six!");
-            default -> List.of(bat+" adds "+outcome+" runs.",outcome+" off "+bowl+" for "+bat+".",bat+" collects "+outcome+".");
-        };
-    }
-    String select(String task, List<String> options, double temperature) {
+    private String select(String task, List<String> options, double temperature) {
         String reply = complete("Reply only A, B or C. "+task,
             "A. "+options.get(0)+"\nB. "+options.get(1)+"\nC. "+options.get(2),temperature);
         return options.get(reply.startsWith("B") ? 1 : reply.startsWith("C") ? 2 : 0);
