@@ -10,10 +10,10 @@ import org.springframework.lang.Nullable;
 public final class Cricket {
     private Cricket() {}
 
-    private static final List<String> INDIA = List.of("Rohit Sharma", "Shubman Gill", "Virat Kohli",
+    static final List<String> INDIA = List.of("Rohit Sharma", "Shubman Gill", "Virat Kohli",
         "Suryakumar Yadav", "Rishabh Pant", "Hardik Pandya", "Ravindra Jadeja",
         "Axar Patel", "Kuldeep Yadav", "Jasprit Bumrah", "Arshdeep Singh");
-    private static final List<String> AUSTRALIA = List.of("Travis Head", "Mitchell Marsh", "Glenn Maxwell",
+    static final List<String> AUSTRALIA = List.of("Travis Head", "Mitchell Marsh", "Glenn Maxwell",
         "Josh Inglis", "Marcus Stoinis", "Tim David", "Matthew Wade",
         "Pat Cummins", "Mitchell Starc", "Adam Zampa", "Josh Hazlewood");
     public static final List<String> BUCKETS = List.of("0-5", "6-10", "11+");
@@ -111,6 +111,6 @@ public final class Cricket {
         // Immediately after the sixth legal ball the next over still accepts picks.
         return new Ball("demo-" + seq, seq, "ball", "demo", round, innings, over, label, batter,
             bowler, outcome, runs, legal, wicket, overRuns, score, first, next,
-            Commentary.lines(batter, bowler, outcome).get(0), now);
+            end && result == -3 ? "No-ball! One extra." : Commentary.lines(batter, bowler, outcome).get(0), now);
     }
 }

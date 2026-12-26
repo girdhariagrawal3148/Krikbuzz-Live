@@ -11,6 +11,7 @@ import live.krikbuzz.model.Recap;
 import live.krikbuzz.model.Score;
 import live.krikbuzz.repository.BallRepository;
 import live.krikbuzz.repository.RecapRepository;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Limit;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -64,15 +65,35 @@ public class MatchService {
         synchronized (feed) {
             Ball before = feed.latest();
             int outcome = Cricket.draw(!before.score().finished() && before.score().freeHit());
-            Ball ball = balls.insert(Cricket.play(before, outcome, System.currentTimeMillis()));
-            feed.setLatest(ball);
-            feed.publish(ball);
+            Ball candidate = Cricket.play(before, outcome, System.currentTimeMillis());
+            Ball ball;
+            try {
+                ball = balls.insert(candidate);
+            } catch (DuplicateKeyException collision) {
+                // During a rolling deploy the outgoing server may already have committed this sequence.
+                // Replay its actual deliveries before resuming, without generating commentary twice.
+                var missed = balls.findForReplay(before.seq(),Long.MAX_VALUE,Limit.of(64));
+                if (missed.isEmpty()) throw collision;
+                for (Ball stored : missed) {
+                    if (stored.seq()!=feed.latest().seq()+1) throw collision;
+                    publishDelivery(feed.latest(), stored, false);
+                }
+                return feed.latest();
+            }
+            publishDelivery(before, ball, true);
+            return ball;
+        }
+    }
+
+    private void publishDelivery(Ball before, Ball ball, boolean createdHere) {
+        feed.setLatest(ball);
+        feed.publish(ball);
+        if (createdHere) {
             ai.comment(ball, line -> updateLine(ball, line));
             if (ball.score().finished()) recap(ball);
-            if (predictions.settle(ball) || before.round() != ball.round()) {
-                feed.publish(Map.of("type", "leaderboard", "leaderboard", predictions.leaderboard()));
-            }
-            return ball;
+        }
+        if (predictions.settle(ball) || before.round() != ball.round()) {
+            feed.publish(Map.of("type", "leaderboard", "leaderboard", predictions.leaderboard()));
         }
     }
 
@@ -117,7 +138,10 @@ public class MatchService {
             recent, ball.next(), ball.seq(), ball.innings(), ball.over(), ball.score());
     }
 
-    public String ask(String question) {
-        return ai.answer(feed.latest(), InputValidation.clean(question, 240));
+    public String ask(String question, String previous) {
+        Ball snapshot = feed.latest();
+        String context = previous == null || previous.length()>1200 ? "" : previous;
+        return ai.answer(snapshot, InputValidation.clean(question, 500), context,
+            () -> balls.deliveries(snapshot.round(),snapshot.seq()));
     }
 }

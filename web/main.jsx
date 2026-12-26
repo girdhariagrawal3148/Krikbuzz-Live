@@ -93,7 +93,7 @@ function Chat({messages,setMessages,session,login,online}){
     <ErrorLine text={error}/><form onSubmit={send} className="composer"><input value={message} maxLength="280" onChange={e=>write(e.target.value)} aria-label="Chat message" placeholder="Write a message…"/><button disabled={busy||!online||(!message.trim()&&!!session)} aria-label="Send message"><Send size={17}/></button></form>
   </section>
 }
-function Ask(){
+function Ask({ball}){
   const [q,write]=useState(''),[result,set]=useState(''),[busy,wait]=useState(false),[listening,listen]=useState(false)
   const recognition=useRef()
   const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
@@ -115,7 +115,10 @@ function Ask(){
     listen(true);r.start()
   }
   return <><h2 id="dialog-title"><Sparkles/>Ask the match</h2><p>Answers use the recorded balls in this match.</p>
-    <div className="prompts">{['Who is the top scorer?','How many sixes?','What is the run rate?','Who is on strike?'].map(x=><button key={x} disabled={busy} onClick={()=>ask(x)}>{x}</button>)}</div>
+    <div className="prompts">{['Who is the top scorer?','How many sixes?', 'Who has the most wickets?',
+      ball?.first && !ball.score.finished ? 'What is the required run rate?' : 'What is the run rate?',
+      'Who is on strike?',ball && `How many runs has ${ball.batter} scored?`
+    ].filter(Boolean).map(x=><button key={x} disabled={busy} onClick={()=>ask(x)}>{x}</button>)}</div>
     <form className="composer" onSubmit={e=>{e.preventDefault();ask(q)}}><input aria-label="Ask the match" placeholder="Ask a question…" maxLength="240" required value={q} onChange={e=>write(e.target.value)}/>
       {Speech&&<button type="button" className="mic" aria-label="Ask by voice" onClick={speak}><Mic/></button>}<button disabled={busy} aria-label="Ask"><ArrowRight/></button></form>
     <p aria-live="polite" className="answer">{busy?'Checking the scorecard…':listening?'Listening…':result}</p></>
@@ -158,7 +161,7 @@ function App(){
         <aside><Predict b={b} session={session} login={login} online={online} update={live.setLeaders}/><Chat {...live} session={session} login={login} online={online}/></aside></>}
     </main>
     {notice&&<div className="toast" role="status">{notice}</div>}
-    {modal&&<Modal close={()=>open('')}>{modal==='account'?<Account session={session} finish={finish}/>:modal==='board'?<Board leaders={live.leaders} session={session}/>:<Ask/>}</Modal>}
+    {modal&&<Modal close={()=>open('')}>{modal==='account'?<Account session={session} finish={finish}/>:modal==='board'?<Board leaders={live.leaders} session={session}/>:<Ask ball={b}/>}</Modal>}
   </>
 }
 createRoot(document.getElementById('root')).render(<App/>)

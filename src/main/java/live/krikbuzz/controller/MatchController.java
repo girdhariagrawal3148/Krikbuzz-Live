@@ -38,7 +38,7 @@ public class MatchController {
 
     @PostMapping("/demo/ask")
     public Map<String, String> ask(@RequestBody QuestionRequest request) {
-        return Map.of("answer", matches.ask(request.question()));
+        return Map.of("answer", matches.ask(request.question(),request.previous()));
     }
 
     @PostMapping("/demo/simulate")

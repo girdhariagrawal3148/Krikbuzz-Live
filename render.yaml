@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_URL
+        value: https://api.groq.com/openai/v1/chat/completions
+      - key: LLM_MODEL
+        value: openai/gpt-oss-20b
+      - key: LLM_REUSE_STYLES
+        value: "true"
+      - key: SERVER_FORWARD_HEADERS_STRATEGY
+        value: framework

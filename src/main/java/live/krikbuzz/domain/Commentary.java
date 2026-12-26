@@ -1,9 +1,39 @@
 package live.krikbuzz.domain;
 
 import java.util.List;
+import live.krikbuzz.model.Ball;
 
 public final class Commentary {
     private Commentary() {}
+
+    // Give the model a choice of event, player and match context without guessing shot details.
+    public static List<String> lines(Ball ball) {
+        var s = ball.score();
+        var plain = lines(ball.batter(), ball.bowler(), ball.outcome());
+        var batter = s.batters().stream().filter(p -> p.name().equals(ball.batter())).findFirst().orElseThrow();
+        String lead = plain.getFirst();
+        String score = s.team()+" "+s.runs()+"/"+s.wickets()+".";
+        String player = plain.get(1);
+        if (ball.wicket()) {
+            player = ball.bowler()+" removes "+ball.batter()+" for "+batter.runs()+" off "+batter.balls()+"!";
+        } else if (ball.legal() && ball.runs()>0) {
+            player = lead+" "+ball.batter()+" moves to "+batter.runs()+" off "+batter.balls()+".";
+        }
+        String context = plain.get(2)+" "+score;
+        if (s.finished()) {
+            String event = ball.outcome().equals("Nb") ? "No-ball! One extra." : lead;
+            if (ball.first()==null) return List.of(event+" "+score, event+" Innings over. "+score,
+                event+" The target is "+(s.runs()+1)+".");
+            int margin = s.runs()-ball.first().runs();
+            String result = margin>0 ? s.team()+" win!" : margin==0 ? "Scores level. Match tied!" : ball.first().team()+" win!";
+            return List.of(event+" "+result, event+" "+score, event+" "+score+" "+result);
+        } else if (ball.legal() && s.legalBalls()%6==0) {
+            context = lead+" End of over "+ball.over()+". "+ball.overRuns()+" runs from it.";
+        } else if (ball.first()!=null) {
+            context = lead+" "+s.team()+" need "+(ball.first().runs()+1-s.runs())+" off "+(120-s.legalBalls())+".";
+        }
+        return List.of(plain.getFirst(), player, context);
+    }
 
     // Constrained generation: only strings derived from the delivery can be published.
     public static List<String> lines(String bat, String bowl, String outcome) {

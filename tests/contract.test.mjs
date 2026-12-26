@@ -27,6 +27,21 @@ function listen(since,count,limit=16000){
     })
   })
 }
+test('homepage serves the built React application and its assets',async()=>{
+  const home=await fetch(base+'/')
+  assert.equal(home.status,200,'Missing homepage. Run npm run build before packaging the server.')
+  assert.match(home.headers.get('content-type'),/text\/html/)
+  const html=await home.text()
+  assert.match(html,/id="root"/)
+  const assets=Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g),m=>m[1])
+  for(const ext of ['.js','.css'])assert.ok(assets.some(path=>path.endsWith(ext)),ext+' asset missing')
+  for(const path of assets){
+    const res=await fetch(base+path)
+    assert.equal(res.status,200,path)
+    assert.match(res.headers.get('content-type'),path.endsWith('.js')?/javascript/:/text\/css/)
+    assert.ok((await res.text()).length>0,path)
+  }
+})
 test('health, replay and fan-out to 50 clients',async()=>{
   assert.deepEqual(await api('/api/health'),{status:'ok'})
   const [match]=await api('/api/matches')

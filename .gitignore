@@ -3,6 +3,9 @@ node_modules/
 dist/
 .local/
 .env
+.env.*
+!.env.example
+*.gguf
 *.log
 .idea/
 .vscode/

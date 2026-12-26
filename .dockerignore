@@ -1,0 +1,16 @@
+**
+!package.json
+!package-lock.json
+!index.html
+!vite.config.js
+!pom.xml
+!public/
+!public/**
+!web/
+!web/**
+!src/
+!src/**
+**/.env*
+**/*.pem
+**/*.key
+**/*.gguf
