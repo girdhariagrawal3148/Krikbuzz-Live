@@ -11,9 +11,10 @@ final class DeliveryAnswers {
     private static final Pattern LABEL = Pattern.compile("\\b(\\d{1,2}\\.[1-6])\\b");
 
     static boolean needed(CricketQuestion q) {
-        return q.has("dots wides noballs partnership powerplay maiden") ||
-            q.has("last first this") && q.has("overs balls wickets out sixes fours boundaries") ||
-            q.has("out") && !q.players.isEmpty() ||
+        return q.has("dots wides noballs partnership powerplay") ||
+            q.has("last first this") && q.has("overs balls") ||
+            (q.has("last") || q.has("first") && !q.has("innings")) && q.has("wickets out sixes fours boundaries") ||
+            q.dismissal() ||
             q.has("vs") && q.players.size()==2 ||
             OVER.matcher(q.text).find() || LABEL.matcher(q.text).find();
     }
@@ -32,11 +33,25 @@ final class DeliveryAnswers {
             return events.isEmpty() ? "No delivery at "+key+" has been recorded in that innings." : String.join(" ",events);
         }
         if (q.has("partnership")) {
-            int start=0;
-            for (int i=0;i<rows.size();i++) if (rows.get(i).wicket()) start=i+1;
-            rows=rows.subList(start,rows.size());
-            scope+="’s partnership since the last wicket";
-            if (start==0) scope="Opening partnership";
+            int start=0, bestStart=0, bestEnd=0, bestRuns=-1, runs=0;
+            for (int i=0;i<rows.size();i++) {
+                runs+=rows.get(i).runs();
+                if (rows.get(i).wicket() || i==rows.size()-1) {
+                    if (runs>bestRuns) {
+                        bestStart=start;
+                        bestEnd=i+1;
+                        bestRuns=runs;
+                    }
+                    if (rows.get(i).wicket()) { start=i+1; runs=0; }
+                }
+            }
+            if (q.has("top")) {
+                rows=rows.subList(bestStart,bestEnd);
+                scope+="’s highest partnership";
+            } else {
+                rows=rows.subList(start,rows.size());
+                scope+=start==0 ? " opening partnership" : " partnership since the last wicket";
+            }
         } else if (q.has("powerplay")) {
             rows=rows.stream().filter(d -> d.over()<=6).toList();
             scope+=" powerplay (first six overs)";
@@ -65,9 +80,16 @@ final class DeliveryAnswers {
             else if (q.has("first")) over=1;
             else if (q.has("last") && !(last.legal() && last.label().endsWith(".6"))) over--;
             final int target=over;
-            rows=rows.stream().filter(d -> d.over()==target).toList();
+            if (q.has("after through till by") && target>0) {
+                if (last.over()<target || last.over()==target && !last.label().endsWith(".6"))
+                    return "That over hasn't finished yet.";
+                rows=rows.stream().filter(d -> d.over()<=target).toList();
+                scope+=" after "+target+" overs";
+            } else {
+                rows=rows.stream().filter(d -> d.over()==target).toList();
+                scope+=" over "+over;
+            }
             if (rows.isEmpty()) return "That over has not been played in this innings.";
-            scope+=" over "+over;
         } else if (q.has("last first") && q.has("wickets out sixes fours boundaries balls")) {
             var events=rows.stream().filter(d -> {
                 if (q.has("wickets out")) return d.wicket();
@@ -81,7 +103,7 @@ final class DeliveryAnswers {
         }
         if (!q.players.isEmpty()) {
             String player=q.players.getFirst();
-            if (q.has("out")) {
+            if (q.dismissal()) {
                 var dismissal=rows.stream().filter(d->d.wicket() && d.batter().equals(player)).findFirst();
                 return dismissal.map(DeliveryAnswers::describe).orElse(player+" has not been dismissed in this period.");
             }
@@ -109,7 +131,8 @@ final class DeliveryAnswers {
                 case "Nb" -> noBalls++;
             }
         }
-        return scope+": "+runs+" runs off "+legal+" legal balls, "+wickets+" wickets. Fours: "+fours+
+        return scope+": "+runs+(runs==1?" run":" runs")+" off "+legal+(legal==1?" legal ball, ":" legal balls, ")+
+            wickets+(wickets==1?" wicket.":" wickets.")+" Fours: "+fours+
             ". Sixes: "+sixes+". Dots: "+dots+". Wides: "+wides+". No-balls: "+noBalls+".";
     }
 

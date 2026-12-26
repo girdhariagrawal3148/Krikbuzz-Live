@@ -121,7 +121,10 @@ dialog::backdrop{background:#07162d70;backdrop-filter:blur(3px)}
 .prompts{display:flex;flex-wrap:wrap;gap:9px;margin:24px 0}
 .prompts button{font-size:13px;background:#eaf8f4;color:#006550;padding:8px 10px;border-radius:8px}
 .inside .composer{margin:0}
-.inside .answer:not(:empty){font-weight:550;color:#152939;padding:14px;border-radius:10px;background:#f5f7fa}
+.ask-thread:not(:empty){max-height:40dvh;overflow-y:auto;margin:16px 0;line-height:1.5;font-size:14px}
+.ask-thread p{margin:6px 0 12px;padding:10px 13px;border-radius:12px;width:fit-content;max-width:94%;white-space:pre-line}
+.ask-thread .question{background:#007e62;color:white;margin-left:auto}
+.ask-thread .answer{font-weight:550;color:#152939;background:#f5f7fa}
 .leader{gap:16px;padding:15px 0;border-bottom:1px solid var(--line)}
 .leader span{margin-left:auto;white-space:nowrap}
 .leader strong{color:var(--green)}

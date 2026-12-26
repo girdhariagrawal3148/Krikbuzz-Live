@@ -10,9 +10,9 @@ final class CricketQuestion {
     private static final Map<String,String> WORDS = new HashMap<>();
     private static final Set<String> SPELLINGS = new TreeSet<>();
     static {
-        aliases("score", "scores scorecard scor scre scr skore scrore skoor total स्कोर");
+        aliases("score", "scores scorecard scor scre scr skore scrore skoor scoreboard total स्कोर");
         aliases("runs", "run rns runz रन");
-        aliases("top", "highest high most maximum leading best highestscorer leadingmost max sabse zyada ज्यादा");
+        aliases("top", "highest high most maximum best highestscorer leadingmost max sabse zyada ज्यादा");
         aliases("wickets", "wicket wkts wkt wkts wickets wickts wckts dismissals outs विकेट");
         aliases("balls", "ball deliveries delivery गेंद बॉल");
         aliases("overs", "over ovr ov ओवर");
@@ -25,11 +25,16 @@ final class CricketQuestion {
         aliases("dots", "dot dots scoreless");
         aliases("noballs", "noball nb");
         aliases("strike", "striker strik crease facing");
+        aliases("economy", "economic economical eco");
+        aliases("partnership", "partnerships stand");
+        aliases("openers", "opener opened opening");
+        aliases("team", "country side");
         aliases("rate", "rt raet");
+        aliases("crr","runrate runrt रनरेट");
         aliases("required", "need needs needed needing requires require required chahiye chaiye chahie चाहिए");
         aliases("left", "remaining remain remains bache bachi baki बाकी बचे");
         aliases("current", "now live presently abhi filhal अभी");
-        aliases("last", "latest recent previous pichle pichla पिछला");
+        aliases("last", "latest recent previous past pichle pichla पिछला");
         aliases("batting", "bat batters batsmen batsman batter bats batting batsmens batting बल्लेबाज");
         aliases("bowling", "bowl bowling bowlers bowler गेंदबाज");
         aliases("out", "dismissed dismissal dismiss removed आउट");
@@ -38,11 +43,13 @@ final class CricketQuestion {
         aliases("india", "ind indian indians bharat इंडिया भारत");
         aliases("australia", "aus aussies aussie australian ऑस्ट्रेलिया");
         aliases("match", "game मैच");
-        aliases("summary", "summarize summarise recap update overview situation status highlights happening going");
-        aliases("venue", "where ground stadium location city played");
-        aliases("vs", "versus against comparison compare");
-        aliases("kohli", "kingkohli kholi kohly");
-        aliases("rohit", "hitman rohhit");
+        aliases("summary", "summarize summarise recap update overview situation status highlights happening going analysis report");
+        aliases("venue", "ground stadium location city");
+        aliases("vs", "versus against");
+        aliases("kohli", "kingkohli kholi kohly kohali विराट कोहली");
+        aliases("rohit", "hitman rohhit रोहित शर्मा");
+        aliases("gill", "गिल");
+        aliases("bumrah", "बुमराह");
         aliases("shubman", "shubhman");
         aliases("suryakumar", "sky");
         aliases("1", "one 1st");
@@ -67,7 +74,7 @@ final class CricketQuestion {
     private static String normalizeWord(String word) {
         if (WORDS.containsKey(word)) return WORDS.get(word);
         if (word.length()<4 || word.length()>14 || !word.matches("[a-z]+") ||
-                " what when than team will that this many from time have were they both some more does next first after about game then home tell show rate lost with wide side into high rain took over want winning yesterday heat head ".contains(" "+word+" "))
+                " what when than team will that this many from time have were they both some more does next first after about game then home tell show rate lost with wide side into high rain took over want winning yesterday heat head field fall full just made each take lead part ever good help last doing ".contains(" "+word+" "))
             return word;
         int best = word.length()>=8 ? 2 : 1;
         String found = null;
@@ -112,7 +119,9 @@ final class CricketQuestion {
             .strip().replaceAll("\\s+"," ")
             .replaceAll("\\bno balls?\\b","noballs").replaceAll("\\bpower play\\b","powerplay")
             .replaceAll("\\bnon striker\\b","nonstriker").replaceAll("\\brunrate\\b","run rate")
-            .replaceAll("\\bstrike ?rate\\b","strike rate").replaceAll("\\bvirat kohli\\b","kohli");
+            .replaceAll("\\bstrike ?rate\\b","strike rate")
+            .replaceAll("\\bfour (?=overs?|balls?)","4 ").replaceAll("\\bsix (?=overs?|balls?)","6 ")
+            .replaceAll("\\b([0-9]+)(?=overs?|balls?)","$1 ");
         var words = Arrays.stream(normalized.split(" ")).map(CricketQuestion::normalizeWord).toList();
         text = String.join(" ",words);
         tokens = new HashSet<>(words);
@@ -143,4 +152,19 @@ final class CricketQuestion {
         return false;
     }
     boolean phrase(String expression) { return text.matches(".*\\b(?:"+expression+")\\b.*"); }
+
+    boolean dismissal() {
+        return !players.isEmpty() && (has("out") || has("wickets") &&
+            (phrase("wickets of|who .*wickets|who wickets") || has("lost")));
+    }
+
+    boolean unknownSubject() {
+        if (!players.isEmpty() || has("india australia")) return false;
+        // A question about an unrecognized name must not silently turn into a team total.
+        if (phrase("(score|stats|runs|wickets|fours|sixes) (of|by|for) .+|how .* (has|did|does) .+|did .+ (score|hit|make)|what did .+ score")
+                && !has("match team teams innings overs balls batting bowling this current last first top who")) return true;
+        if (text.matches("[a-z]+ (score|runs|stats|sixes|wickets|fours)") &&
+                !has("match current team show tell what whats any most top more batting bowling how many required latest last this his total extras quick full")) return true;
+        return false;
+    }
 }

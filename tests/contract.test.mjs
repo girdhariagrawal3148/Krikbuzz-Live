@@ -64,6 +64,17 @@ test('health, replay and fan-out to 50 clients',async()=>{
   await new Promise(resolve=>setTimeout(resolve,5200))
   assert.deepEqual((await listen(last,3)).map(b=>b.seq),[last+1,last+2,last+3])
 })
+test('free-form match questions, delivery history and player follow-ups',async()=>{
+  const ask=async(question,previous)=>(await api(route+'/ask',{question,previous})).answer
+  assert.match(await ask('whts the scroe now'),/India|Australia/)
+  const player=await ask('rohitt sharma kitne run')
+  assert.match(player,/Rohit Sharma/)
+  assert.match(await ask('and his strike rate?',player),/Rohit Sharma/)
+  assert.match(await ask('last 6 balls?'),/legal ball/)
+  assert.match(await ask('what happend at 0.1?'),/0\.1/)
+  assert.match(await ask('Mitchell runs?'),/Marsh or Mitchell Starc/)
+  assert.match(await ask('who won the toss?'),/recorded balls/)
+})
 test('auth, pick uniqueness, chat, rate limit, moderation and grounded answers',async()=>{
   const fan={email:crypto.randomUUID()+'@example.test',password:crypto.randomUUID(),name:'Test Fan',role:'admin'}
   const {user}=await api('/api/auth/signup',fan)

@@ -94,16 +94,23 @@ function Chat({messages,setMessages,session,login,online}){
   </section>
 }
 function Ask({ball}){
-  const [q,write]=useState(''),[result,set]=useState(''),[busy,wait]=useState(false),[listening,listen]=useState(false)
+  const [q,write]=useState(''),[turns,update]=useState([]),[error,setError]=useState('')
+  const [busy,wait]=useState(false),[listening,listen]=useState(false)
+  const thread=useRef(null),input=useRef(null)
+  const last=turns.at(-1)
+  useEffect(()=>{if(thread.current)thread.current.scrollTop=thread.current.scrollHeight},[turns,busy])
   const recognition=useRef()
   const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
   useEffect(()=>()=>recognition.current?.abort(),[])
   async function ask(text){
-    if(!text.trim())return
-    write(text);wait(true)
-    try{set((await request('ask',{question:text.trim()})).answer)}
-    catch(e){set(e.message)}
-    finally{wait(false)}
+    const question=text.trim()
+    if(!question||busy)return
+    setError('');write('');wait(true)
+    try{
+      const {answer}=await request('ask',{question,previous:last?.answer})
+      update(history=>[...history.slice(-7),{question,answer}])
+    }catch(e){write(question);setError(e.message)}
+    finally{wait(false);input.current?.focus()}
   }
   function speak(){
     if(listening){recognition.current.stop();return}
@@ -111,17 +118,21 @@ function Ask({ball}){
     r.lang='en-IN'
     r.onresult=e=>ask(e.results[0][0].transcript)
     r.onend=()=>listen(false)
-    r.onerror=()=>set('Couldn’t hear you. Check microphone access or type your question.')
+    r.onerror=()=>setError('Couldn’t hear you. Check microphone access or type your question.')
     listen(true);r.start()
   }
-  return <><h2 id="dialog-title"><Sparkles/>Ask the match</h2><p>Answers use the recorded balls in this match.</p>
-    <div className="prompts">{['Who is the top scorer?','How many sixes?', 'Who has the most wickets?',
+  return <><h2 id="dialog-title"><Sparkles/>Ask the match</h2><p>Ask in your own words about players, teams or any over. Answers use this match’s recorded balls.</p>
+    {!last&&<div className="prompts">{['Who is the top scorer?','Last 6 balls?', 'Who got out last?',
       ball?.first && !ball.score.finished ? 'What is the required run rate?' : 'What is the run rate?',
       'Who is on strike?',ball && `How many runs has ${ball.batter} scored?`
-    ].filter(Boolean).map(x=><button key={x} disabled={busy} onClick={()=>ask(x)}>{x}</button>)}</div>
-    <form className="composer" onSubmit={e=>{e.preventDefault();ask(q)}}><input aria-label="Ask the match" placeholder="Ask a question…" maxLength="240" required value={q} onChange={e=>write(e.target.value)}/>
+    ].filter(Boolean).map(x=><button key={x} disabled={busy} onClick={()=>ask(x)}>{x}</button>)}</div>}
+    <div className="ask-thread" ref={thread} role="log" aria-label="Match questions">
+      {turns.map(({question,answer},i)=><div key={i}><p className="question">{question}</p><p className="answer">{answer}</p></div>)}
+      {busy&&<p>Checking the scorecard…</p>}
+    </div>
+    <form className="composer" onSubmit={e=>{e.preventDefault();ask(q)}}><input ref={input} aria-label="Ask the match" placeholder={last?'Ask a follow-up…':'Try “Kohli kitne run?”'} maxLength="500" readOnly={busy} required value={q} onChange={e=>write(e.target.value)}/>
       {Speech&&<button type="button" className="mic" aria-label="Ask by voice" onClick={speak}><Mic/></button>}<button disabled={busy} aria-label="Ask"><ArrowRight/></button></form>
-    <p aria-live="polite" className="answer">{busy?'Checking the scorecard…':listening?'Listening…':result}</p></>
+    {(error||listening)&&<p role="status">{error||'Listening…'}</p>}</>
 }
 function Board({leaders,session}){
   return <><h2 id="dialog-title"><Trophy/>Leaderboard</h2><p>Prediction points for this match</p>

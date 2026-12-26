@@ -5,6 +5,7 @@ import java.text.Normalizer;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import live.krikbuzz.domain.Commentary;
 import live.krikbuzz.domain.MatchAnswers;
@@ -100,12 +101,51 @@ public class IntelligenceService {
         return label.equals("ABUSE") || label.equals("ABUSE.");
     }
 
-    String answer(Ball b, String input) {
-        String fact = MatchAnswers.fact(b,input);
-        if (fact.equals(MatchAnswers.REFUSE)) return fact;
-        String score = MatchAnswers.score(b.score());
-        String context = fact.equals(score) ? "The run rate is "+b.score().runRate()+"." : score;
-        return select("Pick the clearest answer for a fan reading on a phone. Prefer the direct reply unless the score adds useful context. Question: "+input,
-            List.of(fact,fact+" "+context,context+" "+fact));
+    private String topic(String input) {
+        return client.complete("""
+            Classify fan text using one label only. Examples:
+            how are things looking => STATUS
+            which pair is in the middle => CREASE
+            how fast are they scoring => RATE
+            who is carrying the side => LEADER
+            what do they need to win => TARGET
+            what just happened => LAST
+            best bowler => WICKETS
+            weather or pitch => UNKNOWN
+            off-topic, unknown facts or predictions => UNKNOWN
+            Reply with the label only.""","Classify: "+input,0);
+    }
+
+    String answer(Ball b,String input) {
+        return answer(b,input,"",List::of);
+    }
+
+    String answer(Ball b,String input,String previous,Supplier<List<Delivery>> history) {
+        var questions=input.split("(?i)[?!;।]+\\s*|\\.\\s+|\\s+(?:and|aur)\\s+(?=(?:what|how|who|which|kitne|kaun)\\b)");
+        var replies=new LinkedHashSet<String>();
+        // Resolve all clauses against the same watermark with at most one history lookup.
+        var records=new Supplier<List<Delivery>>() {
+            private List<Delivery> rows;
+            public List<Delivery> get() {
+                if (rows==null) rows=history.get();
+                return rows;
+            }
+        };
+        int count=0;
+        for (String question:questions) {
+            if (question.isBlank()) continue;
+            if (++count>5) {
+                replies.add("Please send the remaining questions in another message.");
+                break;
+            }
+            String fact=MatchAnswers.fact(b,question.strip(),previous,records,count==1 ? this::topic : ignored -> "");
+            replies.add(fact);
+            previous=fact;
+        }
+        if (replies.isEmpty()) return MatchAnswers.CLARIFY;
+        String fact=String.join("\n",replies);
+        if (count>1 || !fact.equals(MatchAnswers.score(b.score()))) return fact;
+        String context="The run rate is "+b.score().runRate()+".";
+        return select("Choose a concise live score update.",List.of(fact,fact+" "+context,context+" "+fact));
     }
 }
