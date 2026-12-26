@@ -56,6 +56,7 @@ For example, `PredictionController` binds a pick and authenticates the fan throu
 | --- | --- |
 | PORT | 8080 |
 | MONGODB_URI | mongodb://127.0.0.1:27017/krikbuzz with a four-second selection timeout |
+| SPRING_DATA_MONGODB_DATABASE | Optional database name. Takes priority over the database in the connection string. The default is `krikbuzz` if both omit the name. |
 | ADMIN_EMAIL, ADMIN_PASSWORD | Optional pair for provisioning the initial admin. Set before the first start with that email. An existing fan cannot be promoted this way. Changing the environment does not rotate a stored password. |
 | LLM_URL | http://127.0.0.1:8091/v1/chat/completions. Override with the full OpenAI-compatible chat endpoint to use a hosted model. |
 | LLM_MODEL, LLM_API_KEY | Hosted model identifier and optional server-only bearer key |

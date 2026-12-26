@@ -67,6 +67,7 @@ The hosted model can receive chat messages for moderation, supported questions a
 | Render variable | Where the value comes from |
 | --- | --- |
 | MONGODB_URI | Private Atlas connection string from step 2 |
+| SPRING_DATA_MONGODB_DATABASE | Optional explicit database name. Use `krikbuzz` for the demo. This overrides any name in the URI. If neither specifies a name, the app defaults to `krikbuzz`. |
 | LLM_API_KEY | Private Groq key from step 3 |
 | LLM_URL | Blueprint sets `https://api.groq.com/openai/v1/chat/completions` |
 | LLM_MODEL | Blueprint sets `openai/gpt-oss-20b` |
@@ -119,6 +120,7 @@ Remove-Item Env:BASE_URL
 | --- | --- |
 | GitHub has no Dockerfile | Verify the repository and branch and confirm the commit was pushed. |
 | MongoDB authentication failed | Check the database user's password, URI encoding, cluster host and `/krikbuzz` database name. |
+| Database name must not be empty | For an older build, open the Render service's **Environment** tab, add `SPRING_DATA_MONGODB_DATABASE` with value `krikbuzz`, then **Save and deploy**. The `appName` query option identifies the client application and does not select a database. |
 | MongoDB connection timeout | Verify all Render outbound ranges are active in the right Atlas project. |
 | Admin email already belongs to a fan | Remove both optional variables or use an unused admin email and a fresh password. |
 | Model returns HTTP 401, 403 or 429 | Check the API key, model access and quota in Groq. |
