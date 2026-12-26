@@ -2,11 +2,13 @@ package live.krikbuzz.websocket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
+import java.net.URI;
 import java.util.*;
 import java.util.concurrent.*;
 import live.krikbuzz.model.Ball;
 import live.krikbuzz.service.MatchFeed;
 import live.krikbuzz.service.MatchService;
+import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.*;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
@@ -14,6 +16,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 @Component
 public class Hub extends TextWebSocketHandler {
+    private static final @NonNull CloseStatus BAD_DATA = Objects.requireNonNull(CloseStatus.BAD_DATA);
+    private static final @NonNull CloseStatus SERVER_ERROR = Objects.requireNonNull(CloseStatus.SERVER_ERROR);
     private final ObjectMapper json;
     private final MatchService match;
     private final MatchFeed feed;
@@ -32,12 +36,20 @@ public class Hub extends TextWebSocketHandler {
     }
     @PreDestroy void close() { writers.shutdownNow(); }
 
-    @Override public void afterConnectionEstablished(WebSocketSession socket) throws Exception {
-        var params = UriComponentsBuilder.fromUri(socket.getUri()).build().getQueryParams();
+    @Override
+    public void afterConnectionEstablished(@NonNull WebSocketSession socket) throws Exception {
+        URI uri = socket.getUri();
+        if (uri == null) {
+            socket.close(BAD_DATA);
+            return;
+        }
+        var params = UriComponentsBuilder.fromUri(uri).build().getQueryParams();
         final long since;
-        try { since = Long.parseLong(params.getFirst("since") == null ? "0" : params.getFirst("since")); }
-        catch (NumberFormatException ex) {
-            socket.close(CloseStatus.BAD_DATA);
+        String cursor = params.getFirst("since");
+        try {
+            since = cursor == null ? 0 : Long.parseLong(cursor);
+        } catch (NumberFormatException ex) {
+            socket.close(BAD_DATA);
             return;
         }
         if (!"demo".equals(params.getFirst("matchId")) || !feed.register(since, watermark -> {
@@ -45,10 +57,11 @@ public class Hub extends TextWebSocketHandler {
             peers.put(socket.getId(), peer);
             peer.schedule();
         })) {
-            socket.close(CloseStatus.BAD_DATA);
+            socket.close(BAD_DATA);
         }
     }
-    @Override public void afterConnectionClosed(WebSocketSession socket, CloseStatus status) {
+    @Override
+    public void afterConnectionClosed(@NonNull WebSocketSession socket, @NonNull CloseStatus status) {
         peers.remove(socket.getId());
     }
     void publish(Object event) {
@@ -67,8 +80,9 @@ public class Hub extends TextWebSocketHandler {
         }
         for (Peer p : peers.values()) p.offer(payload);
     }
+    @NonNull
     private TextMessage encode(Object event) {
-        try { return new TextMessage(json.writeValueAsBytes(event)); }
+        try { return new TextMessage(Objects.requireNonNull(json.writeValueAsBytes(event))); }
         catch (Exception ex) { throw new IllegalStateException(ex); }
     }
     // Exactly one writer drains a peer. Live events queue behind the fixed replay watermark.
@@ -119,7 +133,7 @@ public class Hub extends TextWebSocketHandler {
                 }
             } catch (Exception ex) {
                 peers.remove(socket.getId());
-                try { socket.close(CloseStatus.SERVER_ERROR); } catch (Exception ignored) {}
+                try { socket.close(SERVER_ERROR); } catch (Exception ignored) {}
             }
         }
     }

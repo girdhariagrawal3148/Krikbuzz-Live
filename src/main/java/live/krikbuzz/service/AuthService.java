@@ -8,6 +8,8 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import live.krikbuzz.dto.AuthResponse;
 import live.krikbuzz.dto.LoginRequest;
@@ -19,6 +21,7 @@ import live.krikbuzz.repository.AccountRepository;
 import live.krikbuzz.repository.SessionRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.lang.NonNull;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -83,13 +86,17 @@ public class AuthService {
         }
     }
 
-    private Account authenticatedAccount(String id) {
+    private Account authenticatedAccount(@NonNull String id) {
         return sessions.findById(id)
             .filter(session -> session.expires().isAfter(Instant.now()))
-            .flatMap(session -> accounts.findById(session.account()))
+            .flatMap(session -> {
+                String accountId = session.account();
+                return accountId == null ? Optional.<Account>empty() : accounts.findById(accountId);
+            })
             .orElseThrow(() -> new ApiException(401, "Sign in to continue."));
     }
 
+    @NonNull
     private String sessionId(String authorization) {
         if (authorization == null || !authorization.startsWith("Bearer ")) {
             throw new ApiException(401, "Sign in to continue.");
@@ -115,10 +122,11 @@ public class AuthService {
             account.id(), account.name(), account.email(), account.role()));
     }
 
+    @NonNull
     private String digest(String token) {
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
+            return Objects.requireNonNull(HexFormat.of().formatHex(hash));
         } catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException(ex);
         }

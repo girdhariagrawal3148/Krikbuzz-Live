@@ -49,6 +49,25 @@ class CricketTest {
         assertEquals(6,next.score().runs());
         assertNull(next.first());
     }
+    @Test void newRoundResetsFirstOverAfterWinningNoBall() {
+        Ball first = series(null, new int[120]);
+        Ball chase = play(first, -3, 2);
+        assertTrue(chase.score().finished());
+        assertEquals(1, chase.overRuns());
+        assertEquals(0, chase.score().legalBalls());
+
+        Ball next = play(chase, -2, 3);
+        assertEquals(chase.seq() + 1, next.seq());
+        assertEquals(2, next.round());
+        assertEquals(1, next.innings());
+        assertEquals("Rohit Sharma", next.batter());
+        assertEquals("0.1", next.label());
+        assertEquals(1, next.overRuns());
+        assertEquals(1, next.score().extras());
+        assertFalse(next.score().freeHit());
+        assertFalse(next.score().finished());
+        assertNull(next.first());
+    }
     @Test void twentyOverLimit() {
         var b=series(null,new int[120]);
         assertEquals("20.0",b.score().overs());

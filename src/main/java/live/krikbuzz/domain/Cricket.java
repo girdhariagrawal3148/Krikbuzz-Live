@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import live.krikbuzz.model.*;
+import org.springframework.lang.NonNull;
+import org.springframework.lang.Nullable;
 
 public final class Cricket {
     private Cricket() {}
@@ -31,22 +33,43 @@ public final class Cricket {
         };
     }
 
-    public static Ball play(Ball prev, int result, long now) {
-        boolean fresh = prev == null || prev.score().finished();
-        int innings = prev == null ? 1 : fresh ? 3 - prev.innings() : prev.innings();
-        int round = prev == null ? 1 : prev.round() + (fresh && innings == 1 ? 1 : 0);
-        long seq = prev == null ? 1 : prev.seq() + 1;
-        Score first = innings == 1 ? null : fresh ? prev.score() : prev.first();
-        Score s = fresh ? null : prev.score();
+    private static Score openingScore(int innings) {
         List<String> lineup = innings == 1 ? INDIA : AUSTRALIA;
+        List<Batter> batters = lineup.stream()
+            .map(name -> new Batter(name, 0, 0, 0, 0, false))
+            .toList();
+        return new Score(innings == 1 ? "India" : "Australia", 0, 0, 0, "0.0", 0,
+                         0, 0, 1, batters, List.of(), false, false);
+    }
+
+    @NonNull
+    public static Ball play(@Nullable Ball prev, int result, long now) {
+        int innings = 1;
+        int round = 1;
+        Score first = null;
+        Score s;
+        if (prev == null) {
+            s = openingScore(innings);
+        } else if (prev.score().finished()) {
+            innings = 3 - prev.innings();
+            round = prev.round() + (innings == 1 ? 1 : 0);
+            first = innings == 2 ? prev.score() : null;
+            s = openingScore(innings);
+        } else {
+            innings = prev.innings();
+            round = prev.round();
+            first = prev.first();
+            s = prev.score();
+        }
+        long seq = prev == null ? 1 : prev.seq() + 1;
         List<String> field = innings == 1 ? AUSTRALIA : INDIA;
-        int balls = fresh ? 0 : s.legalBalls();
+        int balls = s.legalBalls();
         int over = 1 + balls / 6;
-        int on = fresh ? 0 : s.striker(), off = fresh ? 1 : s.partner();
+        int on = s.striker(), off = s.partner();
         int bowling = (over - 1) % 5;
         // Stoinis bowls Australia's fifth spell instead of the keeper.
         int bowlerIndex = innings == 1 && bowling == 4 ? 4 : 10 - bowling;
-        String batter = lineup.get(on), bowler = field.get(bowlerIndex);
+        String batter = s.batters().get(on).name(), bowler = field.get(bowlerIndex);
         boolean legal = result >= -1, wicket = result == -1;
         int runs = legal ? Math.max(0, result) : 1;
         String outcome = switch (result) {
@@ -56,18 +79,20 @@ public final class Cricket {
             default -> Integer.toString(runs);
         };
         String label = (over - 1) + "." + (balls % 6 + 1);
-        int total = (fresh ? 0 : s.runs()) + runs;
-        int extras = (fresh ? 0 : s.extras()) + (legal ? 0 : 1);
-        int wickets = (fresh ? 0 : s.wickets()) + (wicket ? 1 : 0);
-        int overRuns = (fresh || prev.over() != over ? 0 : prev.overRuns()) + runs;
+        int total = s.runs() + runs;
+        int extras = s.extras() + (legal ? 0 : 1);
+        int wickets = s.wickets() + (wicket ? 1 : 0);
+        int overRuns = runs;
+        if (prev != null && !prev.score().finished() && prev.over() == over) {
+            overRuns += prev.overRuns();
+        }
         if (legal) balls++;
         boolean end = balls == 120 || wickets == 10 || first != null && total > first.runs();
-        List<Batter> batters = fresh ? new ArrayList<>() : new ArrayList<>(s.batters());
-        if (fresh) for (String name : lineup) batters.add(new Batter(name,0,0,0,0,false));
+        List<Batter> batters = new ArrayList<>(s.batters());
         Batter b = batters.get(on);
         batters.set(on, new Batter(batter, b.runs() + (legal ? runs : 0), b.balls() + (legal ? 1 : 0),
             b.fours() + (result == 4 ? 1 : 0), b.sixes() + (result == 6 ? 1 : 0), wicket));
-        List<Bowler> bowlers = fresh ? new ArrayList<>() : new ArrayList<>(s.bowlers());
+        List<Bowler> bowlers = new ArrayList<>(s.bowlers());
         if (bowling == bowlers.size()) bowlers.add(new Bowler(bowler,0,0,0));
         Bowler p = bowlers.get(bowling);
         bowlers.set(bowling, new Bowler(bowler, p.balls() + (legal ? 1 : 0), p.runs() + runs,
@@ -76,8 +101,8 @@ public final class Cricket {
         if ((legal && runs % 2 == 1) != (legal && balls % 6 == 0)) {
             int swap = on; on = off; off = swap;
         }
-        boolean freeHit = result == -3 || !legal && !fresh && s.freeHit();
-        Score score = new Score(innings == 1 ? "India" : "Australia", total, wickets, balls,
+        boolean freeHit = result == -3 || !legal && s.freeHit();
+        Score score = new Score(s.team(), total, wickets, balls,
             overs(balls), balls == 0 ? 0 : Math.round(total * 600.0 / balls) / 100.0, extras,
             on, off, batters, bowlers, freeHit, end);
         PredictionWindow next = end || over == 20

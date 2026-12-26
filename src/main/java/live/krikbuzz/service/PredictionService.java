@@ -70,9 +70,9 @@ public class PredictionService {
                 old.points() + points, old.correct() + (points == 10 ? 1 : 0)));
         }
         return rows.values().stream()
-            .sorted(Comparator.comparingInt(LeaderboardEntry::points)
-                .thenComparingInt(LeaderboardEntry::correct).reversed()
-                .thenComparing(LeaderboardEntry::name).thenComparing(LeaderboardEntry::userId))
+            .sorted(Comparator.comparingInt((LeaderboardEntry entry) -> entry.points())
+                .thenComparingInt(entry -> entry.correct()).reversed()
+                .thenComparing(entry -> entry.name()).thenComparing(entry -> entry.userId()))
             .limit(100)
             .toList();
     }

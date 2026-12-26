@@ -54,11 +54,11 @@ public class IntelligenceService {
 
     void recap(Score s, Consumer<List<String>> send) {
         worker.execute(() -> {
-            int fours = s.batters().stream().mapToInt(Batter::fours).sum();
-            int sixes = s.batters().stream().mapToInt(Batter::sixes).sum();
-            var bowler = s.bowlers().stream().max(Comparator.comparingInt(Bowler::wickets)
+            int fours = s.batters().stream().mapToInt(batter -> batter.fours()).sum();
+            int sixes = s.batters().stream().mapToInt(batter -> batter.sixes()).sum();
+            var bowler = s.bowlers().stream().max(Comparator.comparingInt((Bowler player) -> player.wickets())
                 .thenComparingInt(p -> -p.runs())).orElseThrow();
-            var facts = new ArrayList<>(List.of(top(s),
+            var facts = new ArrayList<>(List.of(top(s.batters(), false),
                 "The batters hit "+fours+" fours and "+sixes+" sixes.",
                 bowler.name()+" took "+bowler.wickets()+" for "+bowler.runs()+"."));
             String headline = select("Lead the innings recap with the most noteworthy highlight.",facts,0);
@@ -78,11 +78,12 @@ public class IntelligenceService {
     }
 
     static final String REFUSE = "I can only answer from this match’s recorded balls. Try asking about the score, top scorer or run rate.";
-    static String top(Score score) {
-        int best = score.batters().stream().mapToInt(Batter::runs).max().orElse(0);
+    private static String top(List<Batter> batters, boolean wholeMatch) {
+        int best = batters.stream().mapToInt(batter -> batter.runs()).max().orElse(0);
         if (best == 0) return "No batter has scored yet.";
-        var names = score.batters().stream().filter(b -> b.runs()==best).map(Batter::name).toList();
-        return String.join(" and ",names)+(names.size()==1 ? " leads" : " are tied")+" with "+best+" runs.";
+        var names = batters.stream().filter(b -> b.runs() == best).map(b -> b.name()).toList();
+        return String.join(" and ", names) + (names.size() == 1 ? " leads" : " are tied")
+            + " with " + best + (wholeMatch ? " runs in the match." : " runs.");
     }
     String answer(Ball b, String input) {
         String q = input.toLowerCase(Locale.ROOT).replaceAll("[?'’!.,]","").strip().replaceAll("\\s+"," ");
@@ -92,18 +93,15 @@ public class IntelligenceService {
             if (b.first()!=null && !q.endsWith("this innings")) {
                 var all = new ArrayList<>(s.batters());
                 all.addAll(b.first().batters());
-                int max = all.stream().mapToInt(Batter::runs).max().orElse(0);
-                var best = all.stream().filter(a->a.runs()==max).map(Batter::name).toList();
-                shortAnswer = max == 0 ? "No batter has scored yet." : String.join(" and ",best)
-                    + (best.size()==1 ? " leads" : " are tied")+" with "+max+" runs in the match.";
-            } else shortAnswer = top(s);
+                shortAnswer = top(all, true);
+            } else shortAnswer = top(s.batters(), false);
         } else if (q.matches("((what(s| is)|show me) )?(the )?(current |live |match )?score( now| so far)?")) {
             shortAnswer = context; context = "The run rate is "+s.runRate()+".";
         } else if (q.matches("(what(s| is) )?(the )?(current )?(run rate|crr)")) {
             shortAnswer = "The current run rate is "+s.runRate()+" runs per over.";
         } else if (q.matches("how many (fours|sixes|boundaries|wickets|runs|overs|extras)( so far| this innings| have fallen| have been hit)?")) {
-            int fours = s.batters().stream().mapToInt(Batter::fours).sum();
-            int sixes = s.batters().stream().mapToInt(Batter::sixes).sum();
+            int fours = s.batters().stream().mapToInt(batter -> batter.fours()).sum();
+            int sixes = s.batters().stream().mapToInt(batter -> batter.sixes()).sum();
             shortAnswer = q.contains("hit") || q.matches(".*(fours|sixes|boundaries).*") ?
                 "This innings has "+(fours+sixes)+" boundaries, "+fours+" fours and "+sixes+" sixes." :
                 "There have been "+s.extras()+" extras this innings. "+context;
